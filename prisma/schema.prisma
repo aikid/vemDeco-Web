@@ -13,6 +13,12 @@ enum UserRole {
   ADMIN
 }
 
+enum TenantRole {
+  MEMBER
+  MANAGER
+  ADMIN
+}
+
 enum ListingKind {
   PROPERTY
   SERVICE
@@ -72,9 +78,160 @@ model User {
   verificationTokens  EmailVerificationToken[]
   passwordResetTokens PasswordResetToken[]
   orders              CheckoutOrder[]
+  tenantMemberships   TenantUser[]
+  tenantProductAccess TenantProductUser[]
+  auditLogs           AuditLog[]
 
   @@index([role, isActive])
   @@map("users")
+}
+
+model Tenant {
+  id                String            @id @default(uuid()) @db.Uuid
+  name              String            @db.VarChar(120)
+  slug              String            @unique @db.VarChar(100)
+  description       String?           @db.VarChar(500)
+  isActive          Boolean           @default(true) @map("is_active")
+  isDefault         Boolean           @default(false) @map("is_default")
+  whiteLabelEnabled Boolean           @default(false) @map("white_label_enabled")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  branding          TenantBranding?
+  users             TenantUser[]
+  modules           TenantModule[]
+  products          TenantProduct[]
+  listings          Listing[]
+  interests         ListingInterest[]
+  orders            CheckoutOrder[]
+  auditLogs         AuditLog[]
+
+  @@index([isActive, isDefault])
+  @@map("tenants")
+}
+
+model TenantBranding {
+  id                     String   @id @default(uuid()) @db.Uuid
+  tenantId               String   @unique @map("tenant_id") @db.Uuid
+  applicationName        String?  @map("application_name") @db.VarChar(120)
+  shortName              String?  @map("short_name") @db.VarChar(40)
+  logoUrl                String?  @map("logo_url") @db.VarChar(1000)
+  logoDarkUrl            String?  @map("logo_dark_url") @db.VarChar(1000)
+  faviconUrl             String?  @map("favicon_url") @db.VarChar(1000)
+  primaryColor           String?  @map("primary_color") @db.VarChar(20)
+  secondaryColor         String?  @map("secondary_color") @db.VarChar(20)
+  accentColor            String?  @map("accent_color") @db.VarChar(20)
+  backgroundColor        String?  @map("background_color") @db.VarChar(20)
+  surfaceColor           String?  @map("surface_color") @db.VarChar(20)
+  textColor              String?  @map("text_color") @db.VarChar(20)
+  sidebarBackgroundColor String?  @map("sidebar_background_color") @db.VarChar(20)
+  sidebarTextColor       String?  @map("sidebar_text_color") @db.VarChar(20)
+  loginBackgroundUrl     String?  @map("login_background_url") @db.VarChar(1000)
+  supportEmail           String?  @map("support_email") @db.VarChar(254)
+  supportPhone           String?  @map("support_phone") @db.VarChar(30)
+  websiteUrl             String?  @map("website_url") @db.VarChar(1000)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant                 Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_brandings")
+}
+
+model TenantUser {
+  id          String     @id @default(uuid()) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  role        TenantRole @default(MEMBER)
+  permissions String[]   @default([])
+  isActive    Boolean    @default(true) @map("is_active")
+  isDefault   Boolean    @default(false) @map("is_default")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId, isActive, isDefault])
+  @@map("tenant_users")
+}
+
+model Module {
+  id          String         @id @default(uuid()) @db.Uuid
+  key         String         @unique @db.VarChar(60)
+  name        String         @db.VarChar(100)
+  description String?        @db.VarChar(300)
+  icon        String?        @db.VarChar(60)
+  isActive    Boolean        @default(true) @map("is_active")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenants     TenantModule[]
+
+  @@map("modules")
+}
+
+model TenantModule {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  moduleId      String   @map("module_id") @db.Uuid
+  isEnabled     Boolean  @default(false) @map("is_enabled")
+  configuration Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  module        Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, moduleId])
+  @@index([tenantId, isEnabled])
+  @@map("tenant_modules")
+}
+
+model TenantProduct {
+  id        String              @id @default(uuid()) @db.Uuid
+  tenantId  String              @map("tenant_id") @db.Uuid
+  listingId String              @map("listing_id") @db.Uuid
+  isActive  Boolean             @default(true) @map("is_active")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  listing   Listing             @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  users     TenantProductUser[]
+
+  @@unique([tenantId, listingId])
+  @@index([listingId, isActive])
+  @@map("tenant_products")
+}
+
+model TenantProductUser {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantProductId String        @map("tenant_product_id") @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenantProduct   TenantProduct @relation(fields: [tenantProductId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantProductId, userId])
+  @@index([userId, isActive])
+  @@map("tenant_product_users")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  action        String   @db.VarChar(100)
+  resource      String   @db.VarChar(100)
+  resourceId    String?  @map("resource_id") @db.VarChar(120)
+  previousValue Json?    @map("previous_value")
+  newValue      Json?    @map("new_value")
+  ipAddress     String?  @map("ip_address") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tenant        Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("audit_logs")
 }
 
 model Category {
@@ -111,39 +268,43 @@ model Subcategory {
 }
 
 model Listing {
-  id            String            @id @default(uuid()) @db.Uuid
-  ownerId       String            @map("owner_id") @db.Uuid
-  categoryId    String            @map("category_id") @db.Uuid
-  subcategoryId String?           @map("subcategory_id") @db.Uuid
-  kind          ListingKind
-  title         String            @db.VarChar(140)
-  slug          String            @unique @db.VarChar(170)
-  description   String            @db.Text
-  price         Decimal?          @db.Decimal(14, 2)
-  priceType     PriceType         @default(FIXED) @map("price_type")
-  status        ListingStatus     @default(DRAFT)
-  featured      Boolean           @default(false)
-  views         Int               @default(0)
-  publishedAt   DateTime?         @map("published_at") @db.Timestamptz(3)
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(3)
-  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  subcategory   Subcategory?      @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
-  location      ListingLocation?
-  property      PropertyDetails?
-  service       ServiceDetails?
-  product       ProductDetails?
-  images        ListingImage[]
-  favorites     Favorite[]
-  interests     ListingInterest[]
-  orders        CheckoutOrder[]
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  ownerId        String            @map("owner_id") @db.Uuid
+  categoryId     String            @map("category_id") @db.Uuid
+  subcategoryId  String?           @map("subcategory_id") @db.Uuid
+  kind           ListingKind
+  title          String            @db.VarChar(140)
+  slug           String            @unique @db.VarChar(170)
+  description    String            @db.Text
+  price          Decimal?          @db.Decimal(14, 2)
+  priceType      PriceType         @default(FIXED) @map("price_type")
+  status         ListingStatus     @default(DRAFT)
+  featured       Boolean           @default(false)
+  views          Int               @default(0)
+  publishedAt    DateTime?         @map("published_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  owner          User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category       Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory    Subcategory?      @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
+  location       ListingLocation?
+  property       PropertyDetails?
+  service        ServiceDetails?
+  product        ProductDetails?
+  images         ListingImage[]
+  favorites      Favorite[]
+  interests      ListingInterest[]
+  orders         CheckoutOrder[]
+  tenantProducts TenantProduct[]
 
   @@index([status, featured, publishedAt(sort: Desc)])
   @@index([kind, status, createdAt(sort: Desc)])
   @@index([categoryId, subcategoryId, status])
   @@index([ownerId, status, updatedAt(sort: Desc)])
+  @@index([tenantId, status, updatedAt(sort: Desc)])
   @@index([price])
   @@map("listings")
 }
@@ -162,6 +323,7 @@ model ProductDetails {
 
 model CheckoutOrder {
   id                 String         @id @default(uuid()) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
   listingId          String         @map("listing_id") @db.Uuid
   buyerId            String         @map("buyer_id") @db.Uuid
   quantity           Int
@@ -185,9 +347,11 @@ model CheckoutOrder {
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   listing            Listing        @relation(fields: [listingId], references: [id], onDelete: Restrict)
   buyer              User           @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  tenant             Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([buyerId, createdAt(sort: Desc)])
   @@index([listingId, status])
+  @@index([tenantId, status, createdAt(sort: Desc)])
   @@map("checkout_orders")
 }
 
@@ -282,6 +446,7 @@ model Favorite {
 
 model ListingInterest {
   id        String         @id @default(uuid()) @db.Uuid
+  tenantId  String         @map("tenant_id") @db.Uuid
   listingId String         @map("listing_id") @db.Uuid
   userId    String?        @map("user_id") @db.Uuid
   name      String         @db.VarChar(120)
@@ -293,9 +458,11 @@ model ListingInterest {
   updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   listing   Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
   user      User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([listingId, status, createdAt(sort: Desc)])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([tenantId, status, createdAt(sort: Desc)])
   @@map("listing_interests")
 }
 

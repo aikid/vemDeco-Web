@@ -9,8 +9,8 @@
     "postinstall": "prisma generate",
     "test": "node --test",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:migrate": "node scripts/prisma-cli.js migrate dev",
+    "db:deploy": "node scripts/prisma-cli.js migrate deploy",
     "db:seed": "prisma db seed"
   },
   "author": "Leandro Brito / Leo Avallone",

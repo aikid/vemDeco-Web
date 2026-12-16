@@ -1,10 +1,16 @@
 const AppError = require('../errors/app-error')
 const { getPrisma } = require('../database/prisma')
 
-async function createOrder(buyerId, listingId, input) {
+async function createOrder(tenantId, buyerId, listingId, input) {
   return getPrisma().$transaction(async (transaction) => {
     const listing = await transaction.listing.findFirst({
-      where: { id: listingId, kind: 'PRODUCT', status: 'PUBLISHED', deletedAt: null },
+      where: {
+        id: listingId,
+        kind: 'PRODUCT',
+        status: 'PUBLISHED',
+        deletedAt: null,
+        OR: [{ tenantId }, { tenantProducts: { some: { tenantId, isActive: true } } }],
+      },
       include: { product: true },
     })
 
@@ -25,6 +31,7 @@ async function createOrder(buyerId, listingId, input) {
 
     return transaction.checkoutOrder.create({
       data: {
+        tenantId,
         listingId,
         buyerId,
         quantity: input.quantity,
@@ -49,9 +56,9 @@ function findBuyerPaymentProfile(buyerId) {
   })
 }
 
-function attachPayment(orderId, buyerId, payment) {
+function attachPayment(tenantId, orderId, buyerId, payment) {
   return getPrisma().checkoutOrder.update({
-    where: { id: orderId, buyerId, status: 'PENDING_PAYMENT' },
+    where: { id: orderId, tenantId, buyerId, status: 'PENDING_PAYMENT' },
     data: {
       paymentProvider: 'ASAAS',
       paymentMethod: payment.billingType,
@@ -63,10 +70,10 @@ function attachPayment(orderId, buyerId, payment) {
   })
 }
 
-async function cancelOrderAndRestoreStock(orderId, buyerId) {
+async function cancelOrderAndRestoreStock(tenantId, orderId, buyerId) {
   return getPrisma().$transaction(async (transaction) => {
     const order = await transaction.checkoutOrder.findFirst({
-      where: { id: orderId, buyerId, status: 'PENDING_PAYMENT' },
+      where: { id: orderId, tenantId, buyerId, status: 'PENDING_PAYMENT' },
       select: { id: true, listingId: true, quantity: true },
     })
     if (!order) return false
@@ -83,9 +90,9 @@ async function cancelOrderAndRestoreStock(orderId, buyerId) {
   })
 }
 
-async function findBuyerOrder(id, buyerId) {
+async function findBuyerOrder(tenantId, id, buyerId) {
   const order = await getPrisma().checkoutOrder.findFirst({
-    where: { id, buyerId },
+    where: { id, tenantId, buyerId },
     include: {
       listing: {
         select: {
@@ -111,10 +118,11 @@ async function findBuyerOrder(id, buyerId) {
   }
 }
 
-async function findBuyerOrders(buyerId) {
+async function findBuyerOrders(tenantId, buyerId) {
   const orderList = await getPrisma().checkoutOrder.findMany({
     where: {
       buyerId,
+      tenantId,
       NOT: { status: 'CANCELLED', paymentExternalId: null },
     },
     include: {

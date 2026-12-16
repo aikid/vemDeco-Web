@@ -1,0 +1,22 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/header') %>
+<main id="conteudo" class="section section-alt">
+  <div class="container-wide admin-shell">
+    <div class="section-heading">
+      <div><p class="eyebrow">Administração global</p><h1>Clientes White Label</h1><p>Identidade, módulos e vínculos gerenciados sem alterações no código.</p></div>
+      <a class="button button-primary" href="/admin/tenants/novo">Novo cliente</a>
+    </div>
+    <%- include('../../partials/flash') %>
+    <div class="admin-tenant-grid">
+      <% tenants.forEach((item) => { %>
+        <article class="card admin-tenant-card">
+          <div class="admin-tenant-heading"><div><p class="eyebrow"><%= item.isDefault ? 'Sistema padrão' : 'White Label' %></p><h2><%= item.name %></h2><code><%= item.slug %></code></div><span class="status-badge <%= item.isActive ? 'status-confirmed' : 'status-cancelled' %>"><%= item.isActive ? 'Ativo' : 'Inativo' %></span></div>
+          <div class="admin-metrics"><span><strong><%= item._count.users %></strong> usuários</span><span><strong><%= item._count.listings %></strong> anúncios</span><span><strong><%= item._count.products %></strong> produtos</span></div>
+          <a class="button button-ghost" href="/admin/tenants/<%= item.id %>">Configurar cliente</a>
+        </article>
+      <% }) %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/end') %>

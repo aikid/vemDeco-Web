@@ -6,14 +6,14 @@ const { checkoutSchema } = require('../validators/checkout.validator')
 const { firstError } = require('../validators/auth.validator')
 const AppError = require('../errors/app-error')
 
-async function loadProduct(slug) {
-  const listing = await listings.findPublishedBySlug(slug)
+async function loadProduct(tenantId, slug) {
+  const listing = await listings.findPublishedBySlug(tenantId, slug)
   return listing?.kind === 'PRODUCT' ? listing : null
 }
 
 async function show(req, res, next) {
   try {
-    const listing = await loadProduct(req.params.slug)
+    const listing = await loadProduct(req.tenantId, req.params.slug)
     if (!listing) return next()
     if (listing.ownerId === req.session.user.id) {
       return res.status(403).render('errors/403', {
@@ -46,7 +46,7 @@ async function create(req, res, next) {
   let payment = null
 
   try {
-    const listing = await loadProduct(req.params.slug)
+    const listing = await loadProduct(req.tenantId, req.params.slug)
     if (!listing) return next()
     const result = checkoutSchema.safeParse(req.body)
 
@@ -64,7 +64,7 @@ async function create(req, res, next) {
 
     asaas.ensureConfigured()
     await asaas.ensurePaymentMethodAvailable(result.data.billingType)
-    order = await orders.createOrder(req.session.user.id, listing.id, result.data)
+    order = await orders.createOrder(req.tenantId, req.session.user.id, listing.id, result.data)
     const profile = await orders.findBuyerPaymentProfile(req.session.user.id)
     if (!profile) throw new AppError('Não foi possível localizar o comprador.', 404, 'BUYER_NOT_FOUND')
 
@@ -81,12 +81,12 @@ async function create(req, res, next) {
       order,
       billingType: result.data.billingType,
     })
-    await orders.attachPayment(order.id, req.session.user.id, payment)
+    await orders.attachPayment(req.tenantId, order.id, req.session.user.id, payment)
 
     res.redirect(303, `/pedidos/${order.id}`)
   } catch (error) {
     if (payment?.id) await asaas.deletePayment(payment.id)
-    if (order?.id) await orders.cancelOrderAndRestoreStock(order.id, req.session.user.id)
+    if (order?.id) await orders.cancelOrderAndRestoreStock(req.tenantId, order.id, req.session.user.id)
 
     if (error.status) {
       req.session.flash = { type: 'error', title: 'Não foi possível concluir.', message: error.message }
@@ -98,7 +98,7 @@ async function create(req, res, next) {
 
 async function confirmation(req, res, next) {
   try {
-    const order = await orders.findBuyerOrder(req.params.id, req.session.user.id)
+    const order = await orders.findBuyerOrder(req.tenantId, req.params.id, req.session.user.id)
     if (!order) return next()
     res.render('checkout/confirmation', {
       pageTitle: order.status === 'CONFIRMED' ? 'Pagamento confirmado' : 'Pedido recebido',
@@ -117,7 +117,7 @@ async function purchases(req, res, next) {
   try {
     const purchaseList = req.session.user.isDemo
       ? []
-      : await orders.findBuyerOrders(req.session.user.id)
+      : await orders.findBuyerOrders(req.tenantId, req.session.user.id)
     res.render('checkout/index', {
       pageTitle: 'Minhas compras',
       description: 'Acompanhe seus pedidos e o status dos pagamentos no Asaas.',
@@ -131,7 +131,7 @@ async function purchases(req, res, next) {
 
 async function syncPayment(req, res, next) {
   try {
-    const order = await orders.findBuyerOrder(req.params.id, req.session.user.id)
+    const order = await orders.findBuyerOrder(req.tenantId, req.params.id, req.session.user.id)
     if (!order) return next()
     if (!order.paymentExternalId) {
       req.session.flash = { type: 'error', title: 'Pagamento indisponível.', message: 'Este pedido não possui uma cobrança vinculada.' }

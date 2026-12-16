@@ -1,11 +1,12 @@
 const AppError = require('../errors/app-error')
 const { getPrisma } = require('../database/prisma')
 
-async function create(listingId, user, input) {
+async function create(tenantId, listingId, user, input) {
   const prisma = getPrisma()
   const listing = await prisma.listing.findFirst({
     where: {
       id: listingId,
+      tenantId,
       kind: { in: ['PROPERTY', 'SERVICE'] },
       status: 'PUBLISHED',
       deletedAt: null,
@@ -19,6 +20,7 @@ async function create(listingId, user, input) {
   const existing = await prisma.listingInterest.findFirst({
     where: {
       listingId,
+      tenantId,
       userId: user.id,
       status: { in: ['NEW', 'READ', 'CONTACTED'] },
     },
@@ -29,6 +31,7 @@ async function create(listingId, user, input) {
   return prisma.listingInterest.create({
     data: {
       listingId,
+      tenantId,
       userId: user.id,
       name: user.name,
       email: user.email,
@@ -38,16 +41,16 @@ async function create(listingId, user, input) {
   })
 }
 
-function countNewForOwner(ownerId) {
+function countNewForOwner(tenantId, ownerId) {
   return getPrisma().listingInterest.count({
-    where: { status: 'NEW', listing: { ownerId, deletedAt: null } },
+    where: { tenantId, status: 'NEW', listing: { tenantId, ownerId, deletedAt: null } },
   })
 }
 
-async function findReceivedByOwner(ownerId) {
+async function findReceivedByOwner(tenantId, ownerId) {
   const prisma = getPrisma()
   const received = await prisma.listingInterest.findMany({
-    where: { listing: { ownerId, deletedAt: null } },
+    where: { tenantId, listing: { tenantId, ownerId, deletedAt: null } },
     include: {
       listing: { select: { title: true, slug: true, kind: true } },
       user: { select: { name: true } },
@@ -63,9 +66,9 @@ async function findReceivedByOwner(ownerId) {
   return received
 }
 
-function findSentByUser(id, userId) {
+function findSentByUser(tenantId, id, userId) {
   return getPrisma().listingInterest.findFirst({
-    where: { id, userId },
+    where: { id, tenantId, userId },
     include: { listing: { select: { title: true, slug: true, owner: { select: { name: true } } } } },
   })
 }

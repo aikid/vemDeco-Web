@@ -3,14 +3,14 @@ const interests = require('../repositories/interest.repository')
 const { interestSchema } = require('../validators/interest.validator')
 const { firstError } = require('../validators/auth.validator')
 
-async function loadContactListing(slug) {
-  const listing = await listings.findPublishedBySlug(slug)
+async function loadContactListing(tenantId, slug) {
+  const listing = await listings.findPublishedBySlug(tenantId, slug)
   return listing && ['PROPERTY', 'SERVICE'].includes(listing.kind) ? listing : null
 }
 
 async function show(req, res, next) {
   try {
-    const listing = await loadContactListing(req.params.slug)
+    const listing = await loadContactListing(req.tenantId, req.params.slug)
     if (!listing) return next()
     if (listing.ownerId === req.session.user.id) {
       return res.status(403).render('errors/403', {
@@ -32,7 +32,7 @@ async function show(req, res, next) {
 
 async function create(req, res, next) {
   try {
-    const listing = await loadContactListing(req.params.slug)
+    const listing = await loadContactListing(req.tenantId, req.params.slug)
     if (!listing) return next()
     const result = interestSchema.safeParse(req.body)
 
@@ -46,7 +46,7 @@ async function create(req, res, next) {
       })
     }
 
-    const interest = await interests.create(listing.id, req.session.user, result.data)
+    const interest = await interests.create(req.tenantId, listing.id, req.session.user, result.data)
     res.redirect(303, `/interesses/enviado/${interest.id}`)
   } catch (error) {
     if (error.status) {
@@ -59,7 +59,7 @@ async function create(req, res, next) {
 
 async function confirmation(req, res, next) {
   try {
-    const interest = await interests.findSentByUser(req.params.id, req.session.user.id)
+    const interest = await interests.findSentByUser(req.tenantId, req.params.id, req.session.user.id)
     if (!interest) return next()
     res.render('interesses/confirmation', {
       pageTitle: 'Interesse enviado',
@@ -80,7 +80,7 @@ async function received(req, res, next) {
         interests: [],
       })
     }
-    const receivedInterests = await interests.findReceivedByOwner(req.session.user.id)
+    const receivedInterests = await interests.findReceivedByOwner(req.tenantId, req.session.user.id)
     res.render('interesses/index', {
       pageTitle: 'Interesses recebidos',
       description: 'Acompanhe pessoas interessadas em seus anúncios.',

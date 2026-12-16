@@ -2,21 +2,36 @@
 <%- include('partials/header') %>
 <main id="conteudo" class="section section-alt">
   <div class="container-wide">
-    <div class="dashboard-header"><div><p class="eyebrow">Minha área</p><h1>Olá, <%= user.name.split(' ')[0] %></h1><p class="muted">Anúncios, conta e atividades organizados em um só lugar.</p></div><a class="button button-primary" href="/anuncios/novo">Criar anúncio</a></div>
+    <div class="dashboard-header">
+      <div><p class="eyebrow"><%= tenant?.name || 'Minha área' %></p><h1>Olá, <%= user.name.split(' ')[0] %></h1><p class="muted">Conta e atividades organizadas conforme seu perfil e contexto ativo.</p></div>
+      <% if (isModuleEnabled('listings') && hasPermission('listings.create')) { %><a class="button button-primary" href="/anuncios/novo">Criar anúncio</a><% } %>
+    </div>
     <% if (user.isDemo) { %>
       <div class="demo-notice" role="note"><strong>Você está no modo demonstração.</strong> Os controles são apenas visuais e nenhuma informação será gravada.</div>
-    <% } else { %>
-      <div class="demo-notice" role="note"><strong>Banco conectado.</strong> Você já pode consultar e publicar imóveis, serviços e produtos.</div>
+    <% } else if (tenant?.whiteLabelEnabled) { %>
+      <div class="tenant-context-banner" role="note"><span>Contexto ativo</span><strong><%= tenant.name %></strong><small>Os dados, módulos e identidade visual desta sessão pertencem a esta organização.</small></div>
     <% } %>
     <div class="dashboard-grid">
-      <article class="card dashboard-card"><img src="/img/anuncio.png" alt=""><h2>Meus anúncios</h2><p>Veja os anúncios publicados com a sua conta.</p><a class="button button-ghost" href="/meus-anuncios">Ver anúncios</a></article>
-      <article class="card dashboard-card"><img src="/img/aprovacao.png" alt=""><h2>Minhas compras</h2><p>Acompanhe seus pedidos e o status dos pagamentos no Asaas.</p><a class="button button-ghost" href="/minhas-compras">Ver compras</a></article>
-      <article class="card dashboard-card"><img src="/img/imoveis.png" alt=""><h2>Novo imóvel</h2><p>Cadastre um anúncio com os campos específicos de imóveis.</p><a class="button button-ghost" href="/anuncios/novo?tipo=imovel">Cadastrar</a></article>
-      <article class="card dashboard-card"><img src="/img/vemdeco-plataforma-digital-logo.png" alt=""><h2>Novo serviço</h2><p>Cadastre um serviço e informe a área atendida.</p><a class="button button-ghost" href="/anuncios/novo?tipo=servico">Cadastrar</a></article>
-      <article class="card dashboard-card"><img src="/img/anuncio.png" alt=""><h2>Novo produto</h2><p>Cadastre um produto com preço, estoque e opções de entrega.</p><a class="button button-ghost" href="/anuncios/novo?tipo=produto">Cadastrar</a></article>
-      <article class="card dashboard-card"><img src="/img/avaliacao.png" alt=""><h2>Interesses recebidos</h2><p><%= interestCount ? `${interestCount} novo(s) contato(s) aguardando sua atenção.` : 'Acompanhe quem demonstrou interesse nos seus imóveis e serviços.' %></p><a class="button button-ghost" href="/interesses">Ver interesses<%= interestCount ? ` (${interestCount})` : '' %></a></article>
-      <article class="card dashboard-card"><img src="/img/aprovacao.png" alt=""><h2>Aprovações</h2><p>Revise anúncios que aguardam moderação na plataforma.</p><button class="button button-ghost" type="button" disabled>Em breve</button></article>
-      <article class="card dashboard-card"><img src="/img/adm.png" alt=""><h2>Usuários e perfis</h2><p>Administre papéis de administradores, corretores, parceiros e avaliadores.</p><button class="button button-ghost" type="button" disabled>Em breve</button></article>
+      <% if (isModuleEnabled('listings') && hasPermission('listings.read')) { %>
+        <article class="card dashboard-card"><img src="/img/anuncio.png" alt=""><h2>Meus anúncios</h2><p>Veja os anúncios publicados neste contexto.</p><a class="button button-ghost" href="/meus-anuncios">Ver anúncios</a></article>
+      <% } %>
+      <% if (isModuleEnabled('orders') && hasPermission('orders.read')) { %>
+        <article class="card dashboard-card"><img src="/img/aprovacao.png" alt=""><h2>Minhas compras</h2><p>Acompanhe seus pedidos e pagamentos neste contexto.</p><a class="button button-ghost" href="/minhas-compras">Ver compras</a></article>
+      <% } %>
+      <% if (isModuleEnabled('listings') && hasPermission('listings.create')) { %>
+        <article class="card dashboard-card"><img src="/img/imoveis.png" alt=""><h2>Novo imóvel</h2><p>Cadastre um anúncio com os campos específicos de imóveis.</p><a class="button button-ghost" href="/anuncios/novo?tipo=imovel">Cadastrar</a></article>
+        <article class="card dashboard-card"><img src="<%= branding.logoUrl %>" alt=""><h2>Novo serviço</h2><p>Cadastre um serviço e informe a área atendida.</p><a class="button button-ghost" href="/anuncios/novo?tipo=servico">Cadastrar</a></article>
+        <article class="card dashboard-card"><img src="/img/anuncio.png" alt=""><h2>Novo produto</h2><p>Cadastre um produto com preço, estoque e entrega.</p><a class="button button-ghost" href="/anuncios/novo?tipo=produto">Cadastrar</a></article>
+      <% } %>
+      <% if (isModuleEnabled('interests') && hasPermission('interests.read')) { %>
+        <article class="card dashboard-card"><img src="/img/avaliacao.png" alt=""><h2>Interesses recebidos</h2><p><%= interestCount ? `${interestCount} novo(s) contato(s) aguardando sua atenção.` : 'Acompanhe quem demonstrou interesse nos seus anúncios.' %></p><a class="button button-ghost" href="/interesses">Ver interesses<%= interestCount ? ` (${interestCount})` : '' %></a></article>
+      <% } %>
+      <% if (user.role === 'ADMIN') { %>
+        <article class="card dashboard-card admin-card"><img src="/img/adm.png" alt=""><h2>Administração White Label</h2><p>Gerencie clientes, marcas, módulos, usuários e produtos.</p><a class="button button-primary" href="/admin/tenants">Administrar</a></article>
+      <% } %>
+      <% if (hasPermission('tenant.users.read')) { %>
+        <article class="card dashboard-card"><img src="/img/adm.png" alt=""><h2>Configurações da organização</h2><p>Gerencie a equipe e os consumidores autorizados deste contexto.</p><a class="button button-ghost" href="/configuracoes/organizacao">Configurar</a></article>
+      <% } %>
     </div>
   </div>
 </main>

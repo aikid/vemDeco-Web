@@ -6,6 +6,7 @@ const {
   PriceType,
   PropertyPurpose,
   UserRole,
+  TenantRole,
 } = require('@prisma/client')
 
 const prisma = new PrismaClient()
@@ -35,9 +36,13 @@ const categories = [
 ]
 
 const users = [
+  { name: 'Administrador vemDeco', email: 'admin@vemdeco.test', phone: '(11) 98888-1000', role: UserRole.ADMIN },
   { name: 'Ana Martins', email: 'ana.imoveis@vemdeco.test', phone: '(11) 98888-1001', role: UserRole.USER },
   { name: 'Carlos Oliveira', email: 'carlos.servicos@vemdeco.test', phone: '(11) 98888-1002', role: UserRole.USER },
   { name: 'Marina Souza', email: 'marina.produtos@vemdeco.test', phone: '(11) 98888-1003', role: UserRole.USER },
+  { name: 'Administrador Azul', email: 'admin.azul@vemdeco.test', phone: '(11) 98888-1101', role: UserRole.USER },
+  { name: 'Administrador Verde', email: 'admin.verde@vemdeco.test', phone: '(11) 98888-1201', role: UserRole.USER },
+  { name: 'Consumidor Multi', email: 'consumidor.multi@vemdeco.test', phone: '(11) 98888-1301', role: UserRole.USER },
 ]
 
 const listings = [
@@ -97,6 +102,58 @@ const listings = [
   },
 ]
 
+const moduleCatalog = [
+  { key: 'dashboard', name: 'Painel', description: 'Visão geral da conta', icon: 'dashboard' },
+  { key: 'listings', name: 'Anúncios', description: 'Imóveis, serviços e produtos', icon: 'listings' },
+  { key: 'interests', name: 'Interesses', description: 'Contatos recebidos', icon: 'interests' },
+  { key: 'orders', name: 'Pedidos', description: 'Compras e pagamentos', icon: 'orders' },
+]
+
+const tenantDefinitions = [
+  {
+    slug: 'vemdeco', name: 'vemDeco', description: 'Contexto original da plataforma', isDefault: true, whiteLabelEnabled: false,
+    modules: ['dashboard', 'listings', 'interests', 'orders'], branding: {},
+  },
+  {
+    slug: 'empresa-azul', name: 'Empresa Azul', description: 'Tenant White Label de demonstração azul', whiteLabelEnabled: true,
+    modules: ['dashboard', 'listings', 'orders'],
+    branding: { applicationName: 'Portal Azul', shortName: 'Azul', primaryColor: '#1746A2', secondaryColor: '#12377D', accentColor: '#5EC8FF', backgroundColor: '#FFFFFF', surfaceColor: '#EEF5FF', textColor: '#11284A', sidebarBackgroundColor: '#102C5C', sidebarTextColor: '#FFFFFF', supportEmail: 'suporte.azul@vemdeco.test' },
+  },
+  {
+    slug: 'empresa-verde', name: 'Empresa Verde', description: 'Tenant White Label de demonstração verde', whiteLabelEnabled: true,
+    modules: ['dashboard', 'listings', 'interests'],
+    branding: { applicationName: 'Portal Verde', shortName: 'Verde', primaryColor: '#146C43', secondaryColor: '#0F5132', accentColor: '#F2C94C', backgroundColor: '#FFFFFF', surfaceColor: '#EDF8F2', textColor: '#173B2A', sidebarBackgroundColor: '#0F5132', sidebarTextColor: '#FFFFFF', supportEmail: 'suporte.verde@vemdeco.test' },
+  },
+]
+
+async function seedTenantsAndModules() {
+  const savedModules = new Map()
+  for (const module of moduleCatalog) {
+    const saved = await prisma.module.upsert({ where: { key: module.key }, update: { ...module, isActive: true }, create: module })
+    savedModules.set(module.key, saved)
+  }
+
+  const savedTenants = new Map()
+  for (const definition of tenantDefinitions) {
+    const { modules, branding, ...tenantData } = definition
+    const tenant = await prisma.tenant.upsert({
+      where: { slug: definition.slug },
+      update: { ...tenantData, isActive: true },
+      create: { ...tenantData, isActive: true },
+    })
+    await prisma.tenantBranding.upsert({ where: { tenantId: tenant.id }, update: branding, create: { tenantId: tenant.id, ...branding } })
+    for (const module of savedModules.values()) {
+      await prisma.tenantModule.upsert({
+        where: { tenantId_moduleId: { tenantId: tenant.id, moduleId: module.id } },
+        update: { isEnabled: modules.includes(module.key) },
+        create: { tenantId: tenant.id, moduleId: module.id, isEnabled: modules.includes(module.key) },
+      })
+    }
+    savedTenants.set(definition.slug, tenant)
+  }
+  return savedTenants
+}
+
 async function seedCategories() {
   const saved = new Map()
 
@@ -139,13 +196,15 @@ async function seedUsers() {
   return saved
 }
 
-async function seedListings(savedCategories, savedUsers) {
+async function seedListings(savedCategories, savedUsers, savedTenants) {
+  const saved = new Map()
+  const defaultTenant = savedTenants.get('vemdeco')
   for (const input of listings) {
     const { ownerEmail, categorySlug, subcategorySlug, location, property, service, product, image, ...listingData } = input
     const owner = savedUsers.get(ownerEmail)
     const category = savedCategories.get(categorySlug)
     const subcategory = savedCategories.get(`${categorySlug}/${subcategorySlug}`)
-    const relationIds = { ownerId: owner.id, categoryId: category.id, subcategoryId: subcategory.id }
+    const relationIds = { tenantId: defaultTenant.id, ownerId: owner.id, categoryId: category.id, subcategoryId: subcategory.id }
     const publishedAt = new Date('2026-09-11T15:00:00.000Z')
 
     const savedListing = await prisma.listing.upsert({
@@ -191,13 +250,74 @@ async function seedListings(savedCategories, savedUsers) {
         create: { ...image, listingId: savedListing.id, position: 0 },
       })
     }
+    saved.set(savedListing.slug, savedListing)
+  }
+  return saved
+}
+
+async function seedTenantRelations(savedTenants, savedUsers, savedListings) {
+  const defaultTenant = savedTenants.get('vemdeco')
+  const blueTenant = savedTenants.get('empresa-azul')
+  const greenTenant = savedTenants.get('empresa-verde')
+
+  const whiteLabelOnlyEmails = new Set(['admin.azul@vemdeco.test', 'admin.verde@vemdeco.test', 'consumidor.multi@vemdeco.test'])
+  await prisma.tenantUser.deleteMany({
+    where: { tenantId: defaultTenant.id, user: { email: { in: [...whiteLabelOnlyEmails] } } },
+  })
+  for (const user of savedUsers.values()) {
+    if (whiteLabelOnlyEmails.has(user.email)) continue
+    await prisma.tenantUser.upsert({
+      where: { tenantId_userId: { tenantId: defaultTenant.id, userId: user.id } },
+      update: { isActive: true, isDefault: true, role: user.role === UserRole.ADMIN ? TenantRole.ADMIN : TenantRole.MEMBER },
+      create: { tenantId: defaultTenant.id, userId: user.id, isDefault: true, role: user.role === UserRole.ADMIN ? TenantRole.ADMIN : TenantRole.MEMBER },
+    })
+  }
+
+  for (const [tenant, user] of [
+    [blueTenant, savedUsers.get('admin.azul@vemdeco.test')],
+    [greenTenant, savedUsers.get('admin.verde@vemdeco.test')],
+  ]) {
+    await prisma.tenantUser.upsert({
+      where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+      update: { role: TenantRole.ADMIN, isActive: true, isDefault: false },
+      create: { tenantId: tenant.id, userId: user.id, role: TenantRole.ADMIN, isActive: true },
+    })
+  }
+
+  const consumer = savedUsers.get('consumidor.multi@vemdeco.test')
+  for (const listing of [
+    savedListings.get('mesa-jantar-madeira-seis-lugares'),
+    savedListings.get('geladeira-frost-free-375-litros'),
+  ]) {
+    await prisma.tenantProduct.upsert({
+      where: { tenantId_listingId: { tenantId: defaultTenant.id, listingId: listing.id } },
+      update: { isActive: true },
+      create: { tenantId: defaultTenant.id, listingId: listing.id, isActive: true },
+    })
+  }
+  for (const [tenant, listing] of [
+    [blueTenant, savedListings.get('mesa-jantar-madeira-seis-lugares')],
+    [greenTenant, savedListings.get('geladeira-frost-free-375-litros')],
+  ]) {
+    const tenantProduct = await prisma.tenantProduct.upsert({
+      where: { tenantId_listingId: { tenantId: tenant.id, listingId: listing.id } },
+      update: { isActive: true },
+      create: { tenantId: tenant.id, listingId: listing.id, isActive: true },
+    })
+    await prisma.tenantProductUser.upsert({
+      where: { tenantProductId_userId: { tenantProductId: tenantProduct.id, userId: consumer.id } },
+      update: { isActive: true },
+      create: { tenantProductId: tenantProduct.id, userId: consumer.id, isActive: true },
+    })
   }
 }
 
 async function main() {
+  const savedTenants = await seedTenantsAndModules()
   const savedCategories = await seedCategories()
   const savedUsers = await seedUsers()
-  await seedListings(savedCategories, savedUsers)
+  const savedListings = await seedListings(savedCategories, savedUsers, savedTenants)
+  await seedTenantRelations(savedTenants, savedUsers, savedListings)
 
   console.log(`Seed concluído: ${users.length} usuários e ${listings.length} anúncios configurados.`)
 }

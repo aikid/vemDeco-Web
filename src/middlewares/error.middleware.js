@@ -7,15 +7,16 @@ function notFound(req, res) {
 
 function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error)
-
-  console.error(error)
+  if (!error.status || error.status >= 500) console.error(error)
 
   res.locals.currentPath = req.path || '/'
   res.locals.currentYear ||= new Date().getFullYear()
 
-  res.status(error.status || 500).render('errors/500', {
-    pageTitle: 'Não foi possível concluir',
-    description: 'Ocorreu um erro inesperado. Tente novamente em alguns instantes.',
+  const status = error.status || 500
+  const view = status === 403 ? 'errors/403' : status === 404 ? 'errors/404' : 'errors/500'
+  return res.status(status).render(view, {
+    pageTitle: status === 403 ? 'Acesso não autorizado' : status === 404 ? 'Página não encontrada' : 'Não foi possível concluir',
+    description: status < 500 && error.message ? error.message : 'Ocorreu um erro inesperado. Tente novamente em alguns instantes.',
   })
 }
 

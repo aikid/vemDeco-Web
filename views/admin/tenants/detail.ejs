@@ -1,0 +1,42 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/header') %>
+<main id="conteudo" class="section section-alt">
+  <div class="container-wide admin-shell">
+    <a class="back-link" href="/admin/tenants">← Voltar para clientes</a>
+    <div class="section-heading"><div><p class="eyebrow"><%= tenant.isDefault ? 'Sistema padrão' : 'Cliente White Label' %></p><h1><%= tenant.name %></h1><p>Configurações efetivas em tempo de execução.</p></div><span class="status-badge <%= tenant.isActive ? 'status-confirmed' : 'status-cancelled' %>"><%= tenant.isActive ? 'Ativo' : 'Inativo' %></span></div>
+    <%- include('../../partials/flash') %>
+
+    <form class="card admin-tenant-form" action="/admin/tenants/<%= tenant.id %>" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('_fields', { values, modules }) %>
+      <div class="form-actions"><button class="button button-primary" type="submit">Salvar configurações</button></div>
+    </form>
+
+    <div class="admin-relations-grid">
+      <section class="card admin-relation-card">
+        <p class="eyebrow">Acesso organizacional</p><h2>Usuários vinculados</h2>
+        <form class="inline-admin-form" action="/admin/tenants/<%= tenant.id %>/usuarios" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="user-email">E-mail existente</label><input id="user-email" name="email" type="email" required></div><div class="field"><label for="user-role">Perfil</label><select id="user-role" name="role"><option value="MEMBER">Membro</option><option value="MANAGER">Gestor</option><option value="ADMIN">Administrador do tenant</option></select></div><button class="button button-primary" type="submit">Vincular</button></form>
+        <div class="admin-list">
+          <% tenant.users.forEach((membership) => { %>
+            <div><span><strong><%= membership.user.name %></strong><small><%= membership.user.email %> · <%= membership.role %></small></span><form action="/admin/tenants/<%= tenant.id %>/usuarios/<%= membership.id %>/status" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-ghost button-small" type="submit"><%= membership.isActive ? 'Desativar' : 'Reativar' %></button></form></div>
+          <% }) %>
+        </div>
+      </section>
+
+      <section class="card admin-relation-card">
+        <p class="eyebrow">Disponibilidade</p><h2>Produtos associados</h2>
+        <form class="inline-admin-form product-link-form" action="/admin/tenants/<%= tenant.id %>/produtos" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="listing-id">Produto da plataforma</label><select id="listing-id" name="listingId" required><option value="">Selecione</option><% products.forEach((product) => { %><option value="<%= product.id %>"><%= product.title %> — <%= product.tenant.name %></option><% }) %></select></div><button class="button button-primary" type="submit">Associar</button></form>
+        <div class="admin-product-list">
+          <% tenant.products.forEach((product) => { %>
+            <div class="admin-product-item">
+              <div class="admin-product-heading"><a href="/anuncios/<%= product.listing.slug %>"><%= product.listing.title %></a><form action="/admin/tenants/<%= tenant.id %>/produtos/<%= product.id %>/status" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-ghost button-small" type="submit"><%= product.isActive ? 'Desativar' : 'Reativar' %></button></form></div>
+              <form action="/admin/tenants/<%= tenant.id %>/produtos/<%= product.id %>/usuarios" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="product-user-<%= product.id %>">Autorizar consumidor por e-mail</label><input id="product-user-<%= product.id %>" name="email" type="email" required></div><button class="button button-ghost" type="submit">Autorizar</button></form>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/end') %>

@@ -14,7 +14,7 @@ async function index(req, res, next) {
     const usingDemo = isDemoSession(req)
     const userListings = usingDemo
       ? demoListings.initialize(req.session)
-      : await databaseListings.findByOwnerId(req.session.user.id)
+      : await databaseListings.findByOwnerId(req.tenantId, req.session.user.id)
 
     res.render('anuncios/index', {
       pageTitle: 'Meus anúncios',
@@ -62,7 +62,7 @@ async function create(req, res, next) {
       demoListings.create(req.session, result.data)
       req.session.flash = { type: 'success', title: 'Anúncio criado.', message: 'O anúncio foi salvo apenas nesta sessão de demonstração.' }
     } else {
-      await databaseListings.createForOwner(req.session.user.id, result.data, req.file)
+      await databaseListings.createForOwner(req.tenantId, req.session.user.id, result.data, req.file)
       req.session.flash = { type: 'success', title: 'Anúncio publicado.', message: 'O anúncio foi salvo no banco e já está disponível no portal.' }
     }
     res.redirect(303, '/meus-anuncios')
@@ -76,7 +76,7 @@ async function editForm(req, res, next) {
     const usingDemo = isDemoSession(req)
     const listing = usingDemo
       ? demoListings.find(req.session, req.params.id)
-      : await databaseListings.findOwnedById(req.params.id, req.session.user.id)
+      : await databaseListings.findOwnedById(req.tenantId, req.params.id, req.session.user.id)
     if (!listing) return next()
 
     res.render('anuncios/form', {
@@ -112,7 +112,7 @@ async function update(req, res, next) {
   try {
     const listing = usingDemo
       ? demoListings.update(req.session, req.params.id, result.data)
-      : await databaseListings.updateForOwner(req.params.id, req.session.user.id, result.data, req.file)
+      : await databaseListings.updateForOwner(req.tenantId, req.params.id, req.session.user.id, result.data, req.file)
     if (!listing) return next()
     req.session.flash = { type: 'success', title: 'Anúncio atualizado.', message: 'As alterações já estão disponíveis no portal.' }
     res.redirect(303, '/meus-anuncios')
@@ -125,7 +125,7 @@ async function remove(req, res, next) {
   try {
     const removed = isDemoSession(req)
       ? demoListings.remove(req.session, req.params.id)
-      : await databaseListings.archiveForOwner(req.params.id, req.session.user.id)
+      : await databaseListings.archiveForOwner(req.tenantId, req.params.id, req.session.user.id)
     if (!removed) return next()
     req.session.flash = { type: 'success', title: 'Anúncio removido.', message: 'O anúncio foi arquivado e não aparece mais no portal.' }
     res.redirect(303, '/meus-anuncios')

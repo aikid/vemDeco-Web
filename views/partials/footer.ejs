@@ -2,26 +2,27 @@
   <div class="container-wide footer-grid">
     <div class="footer-brand">
       <a class="brand brand-footer" href="/">
-        <img src="/img/vem-deco-plataforma-digital-logo.png" width="50" height="55" alt="">
-        <span>vem<span>Deco</span></span>
+        <img src="<%= branding.logoUrl %>" width="50" height="55" alt="">
+        <span><%= branding.shortName || branding.applicationName %></span>
       </a>
-      <p>Imóveis e serviços em um só lugar, com informação clara para você decidir com confiança.</p>
+      <p>Imóveis, serviços e produtos em um só lugar, com informação clara para você decidir com confiança.</p>
     </div>
     <div>
       <h2>Atendimento</h2>
       <p>Segunda a sexta, das 9h às 17h</p>
-      <a href="mailto:atendimento@vemdeco.com.br">atendimento@vemdeco.com.br</a>
+      <% if (branding.supportEmail) { %><a href="mailto:<%= branding.supportEmail %>"><%= branding.supportEmail %></a><% } %>
+      <% if (branding.supportPhone) { %><a href="tel:<%= branding.supportPhone.replace(/\D/g, '') %>"><%= branding.supportPhone %></a><% } %>
     </div>
     <div>
       <h2>Encontre</h2>
-      <a href="/?categoria=imoveis">Imóveis</a>
-      <a href="/?categoria=servicos">Serviços</a>
-      <a href="/?categoria=produtos">Produtos</a>
+      <% if (isModuleEnabled('listings')) { %>
+        <a href="/?categoria=imoveis">Imóveis</a><a href="/?categoria=servicos">Serviços</a><a href="/?categoria=produtos">Produtos</a>
+      <% } %>
       <a href="/contato">Fale conosco</a>
     </div>
   </div>
   <div class="container-wide footer-bottom">
-    <span>© <%= currentYear %> vemDeco</span>
-    <span>Campo Limpo Paulista — SP</span>
+    <span>© <%= currentYear %> <%= branding.applicationName %></span>
+    <span><%= tenant?.whiteLabelEnabled ? `Operado por ${tenant.name}` : 'Campo Limpo Paulista — SP' %></span>
   </div>
 </footer>

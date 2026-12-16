@@ -1,5 +1,7 @@
 # vemDeco
 
+Documentação da arquitetura White Label Multi-Tenant: [docs/WHITE_LABEL.md](docs/WHITE_LABEL.md).
+
 Portal de classificados de imóveis e serviços construído com Node.js, Express, EJS, Prisma e PostgreSQL.
 
 ## Requisitos

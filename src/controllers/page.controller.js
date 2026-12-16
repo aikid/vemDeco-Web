@@ -24,9 +24,11 @@ const home = async (req, res, next) => {
     const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : ''
     const requestedCategory = typeof req.query.categoria === 'string' ? req.query.categoria : ''
     const category = ['imoveis', 'servicos', 'produtos'].includes(requestedCategory) ? requestedCategory : ''
-    const featuredListings = demoMode
+    const featuredListings = !req.tenantContext?.enabledModules?.includes('listings')
+      ? []
+      : demoMode
       ? [demoListings.featured()]
-      : databaseUrl ? await listings.findPublished({ search, category }) : []
+      : databaseUrl ? await listings.findPublished(req.tenantId, { search, category }) : []
 
     res.render('index', {
       pageTitle: 'Encontre imóveis, serviços e produtos',
@@ -42,8 +44,8 @@ const home = async (req, res, next) => {
 
 const listingDetails = async (req, res, next) => {
   try {
-    if (!databaseUrl || demoMode) return next()
-    const listing = await listings.findPublishedBySlug(req.params.slug)
+    if (!databaseUrl || demoMode || !req.tenantContext?.enabledModules?.includes('listings')) return next()
+    const listing = await listings.findPublishedBySlug(req.tenantId, req.params.slug)
     if (!listing) return next()
 
     res.render('anuncios/detalhes', {
@@ -58,7 +60,7 @@ const listingDetails = async (req, res, next) => {
 
 const dashboard = async (req, res, next) => {
   try {
-    const interestCount = req.session.user.isDemo ? 0 : await interests.countNewForOwner(req.session.user.id)
+    const interestCount = req.session.user.isDemo ? 0 : await interests.countNewForOwner(req.tenantId, req.session.user.id)
     res.render('dashboard', {
       pageTitle: 'Minha área',
       description: 'Gerencie sua conta, anúncios e interesses recebidos.',

@@ -28,3 +28,15 @@ document.querySelectorAll('[data-confirm]').forEach((form) => {
     if (!window.confirm(form.dataset.confirm)) event.preventDefault()
   })
 })
+
+document.querySelectorAll('[data-color-picker]').forEach((picker) => {
+  const input = document.getElementById(picker.dataset.colorPicker)
+  if (!input) return
+  picker.addEventListener('input', () => {
+    input.value = picker.value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  input.addEventListener('input', () => {
+    if (/^#[0-9a-f]{6}$/i.test(input.value)) picker.value = input.value
+  })
+})

@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="conteudo" class="section section-alt">
+  <div class="container-wide admin-shell">
+    <a class="back-link" href="/dashboard">← Voltar ao painel</a>
+    <div class="section-heading"><div><p class="eyebrow"><%= managedTenant.name %></p><h1>Configurações da organização</h1><p>Gerencie acessos sem alterar módulos ou configurações globais da plataforma.</p></div></div>
+    <%- include('../partials/flash') %>
+    <div class="admin-relations-grid">
+      <section class="card admin-relation-card">
+        <p class="eyebrow">Equipe</p><h2>Usuários vinculados</h2>
+        <% if (hasPermission('tenant.users.manage')) { %>
+          <form class="inline-admin-form" action="/configuracoes/organizacao/usuarios" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="org-user-email">E-mail existente</label><input id="org-user-email" name="email" type="email" required></div><div class="field"><label for="org-user-role">Perfil</label><select id="org-user-role" name="role"><option value="MEMBER">Membro</option><option value="MANAGER">Gestor</option><% if (tenantContext.membership?.role === 'ADMIN') { %><option value="ADMIN">Administrador</option><% } %></select></div><button class="button button-primary" type="submit">Vincular</button></form>
+        <% } %>
+        <div class="admin-list">
+          <% managedTenant.users.forEach((membership) => { %>
+            <div><span><strong><%= membership.user.name %></strong><small><%= membership.user.email %> · <%= membership.role %></small></span><% if (hasPermission('tenant.users.manage')) { %><form action="/configuracoes/organizacao/usuarios/<%= membership.id %>/status" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-ghost button-small" type="submit"><%= membership.isActive ? 'Desativar' : 'Reativar' %></button></form><% } %></div>
+          <% }) %>
+        </div>
+      </section>
+      <section class="card admin-relation-card">
+        <p class="eyebrow">Produtos</p><h2>Consumidores autorizados</h2>
+        <div class="admin-product-list">
+          <% managedTenant.products.forEach((product) => { %>
+            <div class="admin-product-item"><div class="admin-product-heading"><strong><%= product.listing.title %></strong><span class="status-badge <%= product.isActive ? 'status-confirmed' : 'status-cancelled' %>"><%= product.isActive ? 'Ativo' : 'Inativo' %></span></div>
+              <% if (hasPermission('tenant.products.manage') && product.isActive) { %><form action="/configuracoes/organizacao/produtos/<%= product.id %>/usuarios" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="field"><label for="org-product-user-<%= product.id %>">Autorizar por e-mail</label><input id="org-product-user-<%= product.id %>" name="email" type="email" required></div><button class="button button-ghost" type="submit">Autorizar</button></form><% } %>
+              <% if (product.users.length) { %><small class="muted"><%= product.users.map((access) => access.user.email).join(', ') %></small><% } %>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>
+<%- include('../partials/end') %>

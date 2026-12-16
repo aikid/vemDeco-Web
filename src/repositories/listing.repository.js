@@ -42,8 +42,12 @@ function toViewModel(listing) {
   }
 }
 
-async function findPublished({ search = '', category = '', limit = 12 } = {}) {
+async function findPublished(tenantId, { search = '', category = '', limit = 12 } = {}) {
   const where = {
+    OR: [
+      { tenantId },
+      { kind: 'PRODUCT', tenantProducts: { some: { tenantId, isActive: true } } },
+    ],
     status: 'PUBLISHED',
     deletedAt: null,
   }
@@ -67,18 +71,23 @@ async function findPublished({ search = '', category = '', limit = 12 } = {}) {
   return listings.map(toViewModel)
 }
 
-async function findPublishedBySlug(slug) {
+async function findPublishedBySlug(tenantId, slug) {
   const listing = await getPrisma().listing.findFirst({
-    where: { slug, status: 'PUBLISHED', deletedAt: null },
+    where: {
+      slug,
+      status: 'PUBLISHED',
+      deletedAt: null,
+      OR: [{ tenantId }, { kind: 'PRODUCT', tenantProducts: { some: { tenantId, isActive: true } } }],
+    },
     include: publicInclude,
   })
 
   return listing ? toViewModel(listing) : null
 }
 
-async function findByOwnerId(ownerId) {
+async function findByOwnerId(tenantId, ownerId) {
   const listings = await getPrisma().listing.findMany({
-    where: { ownerId, deletedAt: null },
+    where: { tenantId, ownerId, deletedAt: null },
     include: publicInclude,
     orderBy: { updatedAt: 'desc' },
   })
@@ -86,15 +95,15 @@ async function findByOwnerId(ownerId) {
   return listings.map(toViewModel)
 }
 
-async function findOwnedById(id, ownerId) {
+async function findOwnedById(tenantId, id, ownerId) {
   const listing = await getPrisma().listing.findFirst({
-    where: { id, ownerId, deletedAt: null },
+    where: { id, tenantId, ownerId, deletedAt: null },
     include: publicInclude,
   })
   return listing ? toViewModel(listing) : null
 }
 
-async function createForOwner(ownerId, input, imageFile = null) {
+async function createForOwner(tenantId, ownerId, input, imageFile = null) {
   const prisma = getPrisma()
   const category = await prisma.category.findFirst({
     where: { kind: input.kind, isActive: true },
@@ -114,6 +123,7 @@ async function createForOwner(ownerId, input, imageFile = null) {
 
   const listing = await prisma.listing.create({
     data: {
+      tenantId,
       ownerId,
       categoryId: category.id,
       subcategoryId: category.subcategories[0]?.id || null,
@@ -159,6 +169,7 @@ async function createForOwner(ownerId, input, imageFile = null) {
           position: 0,
         },
       } : undefined,
+      tenantProducts: input.kind === 'PRODUCT' ? { create: { tenantId } } : undefined,
     },
     include: publicInclude,
   })
@@ -166,10 +177,10 @@ async function createForOwner(ownerId, input, imageFile = null) {
   return toViewModel(listing)
 }
 
-async function updateForOwner(id, ownerId, input, imageFile = null) {
+async function updateForOwner(tenantId, id, ownerId, input, imageFile = null) {
   const prisma = getPrisma()
   const existing = await prisma.listing.findFirst({
-    where: { id, ownerId, deletedAt: null },
+    where: { id, tenantId, ownerId, deletedAt: null },
     select: { id: true, kind: true },
   })
   if (!existing) return null
@@ -224,7 +235,7 @@ async function updateForOwner(id, ownerId, input, imageFile = null) {
   }
 
   const listing = await prisma.listing.update({
-    where: { id, ownerId, deletedAt: null },
+    where: { id, tenantId, ownerId, deletedAt: null },
     data,
     include: publicInclude,
   })
@@ -232,17 +243,24 @@ async function updateForOwner(id, ownerId, input, imageFile = null) {
   return listing ? toViewModel(listing) : null
 }
 
-async function archiveForOwner(id, ownerId) {
+async function archiveForOwner(tenantId, id, ownerId) {
   const result = await getPrisma().listing.updateMany({
-    where: { id, ownerId, deletedAt: null },
+    where: { id, tenantId, ownerId, deletedAt: null },
     data: { status: 'ARCHIVED', deletedAt: new Date() },
   })
   return result.count === 1
 }
 
-function findPublicImage(id) {
+function findPublicImage(tenantId, id) {
   return getPrisma().listingImage.findFirst({
-    where: { id, listing: { status: 'PUBLISHED', deletedAt: null } },
+    where: {
+      id,
+      listing: {
+        status: 'PUBLISHED',
+        deletedAt: null,
+        OR: [{ tenantId }, { kind: 'PRODUCT', tenantProducts: { some: { tenantId, isActive: true } } }],
+      },
+    },
     select: { data: true, mimeType: true },
   })
 }

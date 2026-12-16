@@ -1,0 +1,26 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<main id="conteudo" class="section section-alt">
+  <div class="container-narrow">
+    <div class="card listing-form-card tenant-selector-card">
+      <p class="eyebrow">Contexto de trabalho</p>
+      <h1>Onde você deseja entrar?</h1>
+      <p class="muted">Sua conta possui acesso a mais de uma organização. A seleção será validada pelo servidor.</p>
+      <div class="tenant-choice-list">
+        <% tenants.forEach((item) => { %>
+          <form action="/contexto/tenant" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="tenantId" value="<%= item.id %>">
+            <input type="hidden" name="returnTo" value="<%= returnTo %>">
+            <button class="tenant-choice" type="submit">
+              <span><strong><%= item.name %></strong><small><%= item.slug %></small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>
+<%- include('../partials/end') %>

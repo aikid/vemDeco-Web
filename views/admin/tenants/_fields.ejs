@@ -1,0 +1,37 @@
+<fieldset class="admin-form-section">
+  <legend>Cliente</legend>
+  <div class="form-grid">
+    <div class="field"><label for="tenant-name">Nome</label><input id="tenant-name" name="name" value="<%= values.name || '' %>" maxlength="120" required></div>
+    <div class="field"><label for="tenant-slug">Slug</label><input id="tenant-slug" name="slug" value="<%= values.slug || '' %>" maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required><p class="field-hint">Identificador estável, por exemplo empresa-a.</p></div>
+    <div class="field field-full"><label for="tenant-description">Descrição</label><textarea id="tenant-description" name="description" maxlength="500"><%= values.description || '' %></textarea></div>
+    <label class="check-card"><input name="isActive" type="checkbox" <%= values.isActive === true || values.isActive === 'on' ? 'checked' : '' %> <%= values.isDefault ? 'disabled' : '' %>><span><strong>Cliente ativo</strong><small>Bloqueia o contexto imediatamente quando desmarcado.</small></span></label>
+    <label class="check-card"><input name="whiteLabelEnabled" type="checkbox" <%= values.whiteLabelEnabled === true || values.whiteLabelEnabled === 'on' ? 'checked' : '' %> <%= values.isDefault ? 'disabled' : '' %>><span><strong>White Label ativo</strong><small>Aplica a identidade configurada abaixo.</small></span></label>
+  </div>
+</fieldset>
+
+<fieldset class="admin-form-section">
+  <legend>Identidade visual</legend>
+  <div class="form-grid">
+    <div class="field"><label for="application-name">Nome da aplicação</label><input id="application-name" name="applicationName" value="<%= values.applicationName || '' %>" maxlength="120" placeholder="Empresa A"></div>
+    <div class="field"><label for="short-name">Nome curto</label><input id="short-name" name="shortName" value="<%= values.shortName || '' %>" maxlength="40"></div>
+    <div class="field field-full"><label for="logo-url">Logo principal</label><input id="logo-url" name="logoUrl" value="<%= values.logoUrl || '' %>" maxlength="1000" placeholder="/img/marca/logo.png ou https://..."></div>
+    <div class="field"><label for="logo-dark-url">Logo para fundo claro</label><input id="logo-dark-url" name="logoDarkUrl" value="<%= values.logoDarkUrl || '' %>" maxlength="1000"></div>
+    <div class="field"><label for="favicon-url">Favicon</label><input id="favicon-url" name="faviconUrl" value="<%= values.faviconUrl || '' %>" maxlength="1000"></div>
+    <% const colors = [['primaryColor','Primária','#0b2b40'],['secondaryColor','Secundária','#163f55'],['accentColor','Destaque','#f5a623'],['backgroundColor','Fundo','#ffffff'],['surfaceColor','Superfície','#f3f7f8'],['textColor','Texto','#102f41'],['sidebarBackgroundColor','Rodapé/menu','#0b2b40'],['sidebarTextColor','Texto do rodapé','#ffffff']]; %>
+    <% colors.forEach(([name, label, fallback]) => { %>
+      <div class="field color-field"><label for="<%= name %>"><%= label %></label><div><input type="color" value="<%= values[name] || fallback %>" aria-label="Selecionar cor <%= label %>" data-color-picker="<%= name %>"><input id="<%= name %>" name="<%= name %>" value="<%= values[name] || fallback %>" pattern="#[0-9A-Fa-f]{6}"></div></div>
+    <% }) %>
+    <div class="field"><label for="support-email">E-mail de suporte</label><input id="support-email" name="supportEmail" type="email" value="<%= values.supportEmail || '' %>"></div>
+    <div class="field"><label for="support-phone">Telefone de suporte</label><input id="support-phone" name="supportPhone" value="<%= values.supportPhone || '' %>"></div>
+    <div class="field field-full"><label for="website-url">Site</label><input id="website-url" name="websiteUrl" type="url" value="<%= values.websiteUrl || '' %>"></div>
+  </div>
+</fieldset>
+
+<fieldset class="admin-form-section">
+  <legend>Módulos disponíveis</legend>
+  <div class="module-check-grid">
+    <% modules.forEach((module) => { %>
+      <label class="check-card"><input name="moduleKeys" value="<%= module.key %>" type="checkbox" <%= (values.moduleKeys || []).includes(module.key) ? 'checked' : '' %>><span><strong><%= module.name %></strong><small><%= module.description || module.key %></small></span></label>
+    <% }) %>
+  </div>
+</fieldset>

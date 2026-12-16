@@ -1,27 +1,31 @@
 <header class="site-header">
   <div class="container-wide header-inner">
-    <a class="brand" href="/" aria-label="vemDeco — página inicial">
-      <img src="/img/vem-deco-plataforma-digital-logo.png" width="50" height="55" alt="">
-      <span>vem<span>Deco</span></span>
+    <a class="brand" href="/" aria-label="<%= branding.applicationName %> — página inicial">
+      <img src="<%= branding.logoDarkUrl || branding.logoUrl %>" width="50" height="55" alt="">
+      <span><%= branding.shortName || branding.applicationName %></span>
     </a>
 
     <button class="menu-button" type="button" aria-expanded="false" aria-controls="main-navigation">
       <span class="sr-only">Abrir menu</span>
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
     </button>
 
     <nav class="main-navigation" id="main-navigation" aria-label="Navegação principal">
       <a href="/" <%- currentPath === '/' ? 'aria-current="page"' : '' %>>Início</a>
-      <a href="/?categoria=imoveis">Imóveis</a>
-      <a href="/?categoria=servicos">Serviços</a>
-      <a href="/?categoria=produtos">Produtos</a>
+      <% if (isModuleEnabled('listings')) { %>
+        <a href="/?categoria=imoveis">Imóveis</a>
+        <a href="/?categoria=servicos">Serviços</a>
+        <a href="/?categoria=produtos">Produtos</a>
+      <% } %>
       <a href="/contato" <%- currentPath === '/contato' ? 'aria-current="page"' : '' %>>Contato</a>
+      <% if (user?.role === 'ADMIN') { %><a href="/admin/tenants">White Label</a><% } %>
     </nav>
 
     <div class="header-actions">
       <% if (user) { %>
+        <% if (availableTenants.length > 1) { %>
+          <a class="tenant-switch" href="/contexto/selecionar" title="Trocar organização"><span><%= tenant?.name || 'Selecionar contexto' %></span><small>Trocar</small></a>
+        <% } %>
         <a class="button button-ghost" href="/dashboard"><%= user.name.split(' ')[0] %></a>
         <form action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-primary header-publish" type="submit">Sair</button></form>
       <% } else { %>

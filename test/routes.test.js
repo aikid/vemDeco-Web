@@ -120,6 +120,15 @@ test('modo demonstração cria sessão local e libera o dashboard', async () => 
     assert.match(dashboardHtml, /Novo produto/)
     assert.match(dashboardHtml, /Minhas compras/)
 
+    const contextResponse = await fetch(`${baseUrl}/api/me/context`, { headers: { cookie: authenticatedCookie } })
+    assert.equal(contextResponse.status, 200)
+    const context = await contextResponse.json()
+    assert.equal(context.tenant.slug, 'vemdeco')
+    assert.ok(context.enabledModules.includes('listings'))
+
+    const forbiddenAdmin = await fetch(`${baseUrl}/admin/tenants`, { headers: { cookie: authenticatedCookie } })
+    assert.equal(forbiddenAdmin.status, 403)
+
     const purchases = await fetch(`${baseUrl}/minhas-compras`, { headers: { cookie: authenticatedCookie } })
     assert.equal(purchases.status, 200)
     assert.match(await purchases.text(), /Nenhuma compra encontrada/)

@@ -1,0 +1,16 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/header') %>
+<main id="conteudo" class="section section-alt">
+  <div class="container-wide admin-shell">
+    <a class="back-link" href="/admin/tenants">← Voltar para clientes</a>
+    <div class="section-heading"><div><p class="eyebrow">Administração global</p><h1>Novo cliente White Label</h1><p>Cadastre o contexto e escolha os módulos liberados inicialmente.</p></div></div>
+    <%- include('../../partials/flash') %>
+    <form class="card admin-tenant-form" action="/admin/tenants" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('_fields', { values, modules }) %>
+      <div class="form-actions"><button class="button button-primary" type="submit">Criar cliente</button><a class="button button-ghost" href="/admin/tenants">Cancelar</a></div>
+    </form>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/end') %>
